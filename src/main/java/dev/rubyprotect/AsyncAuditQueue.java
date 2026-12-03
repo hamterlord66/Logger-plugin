@@ -298,7 +298,7 @@ final class AsyncAuditQueue {
             format.setTimeZone(TimeZone.getTimeZone("UTC"));
             String timestamp = format.format(new Date(event.timestamp));
             embeds.append("{\"title\":").append(Json.quote("RubyProtect | " + event.category))
-                    .append("\",\"color\":").append(EventPolicy.color(event.severity))
+                    .append(",\"color\":").append(EventPolicy.color(event.severity))
                     .append(",\"fields\":[").append(fields).append("],\"footer\":{\"text\":")
                     .append(Json.quote(serverName)).append("},\"timestamp\":")
                     .append(Json.quote(timestamp)).append('}');

@@ -45,8 +45,8 @@ public class EventPolicyTest {
         AuditEvent event = AuditEvent.of("general", "INFO", "alex", null, "", false,
                 "test", "{\"sample\":true}");
         String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
-        assertTrue(payload.contains("\"title\":\"RubyProtect | general\""));
-        assertFalse(payload.contains("\"title\":\"RubyProtect | \"general\""));
+        assertTrue(payload.contains("\"title\":\"RubyProtect | general\",\"color\":"));
+        assertFalse(payload.contains("\"title\":\"RubyProtect | general\"\",\"color\":"));
         assertTrue(payload.contains("\"footer\":{\"text\":\"Test server\"}"));
     }
 }

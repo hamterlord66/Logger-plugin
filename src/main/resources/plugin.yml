@@ -9,6 +9,7 @@ commands:
     description: Reload RubyProtect configuration or test webhook delivery.
     usage: /rubyp <reload|test>
     permission: rubyprotect.admin
+    aliases: [rubyb]
 permissions:
   rubyprotect.admin:
     description: Allows RubyProtect configuration reload and webhook tests.

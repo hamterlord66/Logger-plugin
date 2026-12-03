@@ -23,7 +23,7 @@ storage: "sqlite"
 
 High-severity events are delivered to `alerts` and their normal category route. Eagler-tagged events go to `eagler` when configured; high-severity Eagler events also go to `alerts`. All deliveries are grouped into Discord requests of up to 10 embeds. A bounded worker queue keeps network and database I/O off the server thread. Queue overflow is reported and drops the newest event. Webhook timeouts, rate limits, and transient server errors are retried asynchronously.
 
-Use `/rubyp reload` after editing the config file. `/rubyp test` sends a separate test embed to every configured route (alerts, identity, inventory, general, and optional Eagler) and reports delivery success/failure in game. Check the server console for HTTP status and Discord response details if a route test fails. Webhook URLs must be HTTPS Discord webhook URLs. If no routes are configured, the command explains this rather than claiming delivery.
+Use `/rubyp reload` (also `/rubyb reload`) after editing the config file. `/rubyp test` (also `/rubyb test`) sends a separate test embed to every configured route (alerts, identity, inventory, general, and optional Eagler) and reports delivery success/failure in game. Check the server console for HTTP status and Discord response details if a route test fails. Webhook URLs must be HTTPS Discord webhook URLs. If no routes are configured, the command explains this rather than claiming delivery.
 
 ## Recorded signals
 

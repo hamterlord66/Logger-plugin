@@ -1,0 +1,29 @@
+package dev.rubyprotect;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class EventPolicyTest {
+    @Test public void marksSensitiveCommandsWithoutBlockingThem() {
+        assertEquals("HIGH", EventPolicy.commandSeverity("/op alex"));
+        assertEquals("HIGH", EventPolicy.commandSeverity("/reload"));
+        assertEquals("HIGH", EventPolicy.commandSeverity("/ban-ip 192.0.2.1"));
+        assertEquals("INFO", EventPolicy.commandSeverity("/say hello"));
+        assertEquals("INFO", EventPolicy.commandSeverity("/opinion alex"));
+    }
+
+    @Test public void flagsCredentialLinksAndRecognizesEaglerBrands() {
+        assertEquals("HIGH", EventPolicy.chatSeverity("verify your login at https://example.invalid/login"));
+        assertEquals("MEDIUM", EventPolicy.chatSeverity("visit https://example.invalid"));
+        assertEquals("INFO", EventPolicy.chatSeverity("hello"));
+        assertTrue(EventPolicy.looksLikeEagler("EaglercraftX 1.8", "MC|Brand"));
+        assertFalse(EventPolicy.looksLikeEagler("vanilla", "minecraft:brand"));
+    }
+
+    @Test public void jsonEscapesControlCharacters() {
+        assertEquals("\"a\\n\\\"b\\\\c\"", Json.quote("a\n\"b\\c"));
+    }
+}

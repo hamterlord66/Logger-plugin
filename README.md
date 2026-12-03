@@ -1,0 +1,38 @@
+# RubyProtect
+
+RubyProtect is a passive Bukkit/Spigot audit logger. It observes server events, stores a local history, and asynchronously sends Discord embeds. It never cancels events or changes players, inventories, permissions, commands, or the world. There are deliberately **no commands**.
+
+## Install
+
+1. Download `RubyProtect-1.0.0.jar` from the workflow artifact or build it with `mvn clean test package`.
+2. Put the jar in the server's `plugins` directory and start the server once.
+3. Add the Discord webhook URLs in `plugins/RubyProtect/config.yml`, then restart.
+
+The only required configuration is webhook URLs. Empty URLs disable delivery for their route; observations continue to be recorded locally.
+
+```yaml
+webhooks:
+  alerts: "https://discord.com/api/webhooks/..."
+  identity: "https://discord.com/api/webhooks/..."
+  inventory: "https://discord.com/api/webhooks/..."
+  general: "https://discord.com/api/webhooks/..."
+  eagler: ""
+server-name: "Minecraft server"
+storage: "sqlite"
+```
+
+High-severity events are delivered to `alerts` and their normal category route. Eagler-tagged events go to `eagler` when configured; high-severity Eagler events also go to `alerts`. All deliveries are grouped into Discord requests of up to 10 embeds. A bounded worker queue keeps network and database I/O off the server thread. Queue overflow is reported and drops the newest event. Webhook timeouts, rate limits, and transient server errors are retried asynchronously.
+
+## Recorded signals
+
+The built-in Bukkit listener records login attempts, joins/quits/kicks, UUID/name/IP, client brand and a best-effort protocol version, Eagler brand detection, player and console commands, player chat, world changes, death/respawn, teleport/portal events, container access, inventory snapshots (join, quit, death, world change, container close), inventory clicks, item drops/pickups, block edits, and observed player hit rates. Sensitive commands, credential-like links, edits to sensitive blocks, and impossible stack/enchantment values are marked with higher severity. Records include timestamps, server name, player context, and JSON evidence.
+
+## Storage
+
+SQLite is bundled and starts automatically at `plugins/RubyProtect/history.db`. It stores deduplicated events, UUID/name/IP history, shared-IP account links, inventory snapshots, and observed ban-command history. Optional MySQL uses the bundled JDBC driver; set `storage: "mysql"` and provide `RUBYPROTECT_MYSQL_URL`, `RUBYPROTECT_MYSQL_USER`, and `RUBYPROTECT_MYSQL_PASSWORD` in the server environment. Database work runs on the audit worker.
+
+## Compatibility and scope
+
+The plugin compiles against the Bukkit/Spigot 1.8.8 API and uses Java 8 bytecode, avoiding compile-time references to newer API classes. This gives it a legacy API surface intended for 1.8.8 through modern Bukkit-compatible servers. The CI matrix labels requested API compatibility targets, but compiles that same 1.8.8 API surface; it does not claim to compile against a 26.3 API artifact or prove compatibility with every server fork. CI smoke-tests loading on Paper 1.20.4.
+
+Bukkit only exposes a subset of the requested signals. This plugin cannot reliably inspect raw packets, ASN/country/VPN data, protocol handshakes beyond the client brand, private messages from arbitrary plugins, NBT internals, economy/trade plugins, permission denials, server-list ping behavior, or every plugin's ban/rollback actions. It logs observable events and commands rather than claiming those unavailable detectors. Chat, commands, and IP addresses can contain personal data; configure Discord and server access accordingly and disclose logging to your community.

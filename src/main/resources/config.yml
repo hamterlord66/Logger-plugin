@@ -1,0 +1,8 @@
+webhooks:
+  alerts: ""
+  identity: ""
+  inventory: ""
+  general: ""
+  eagler: ""
+server-name: "Minecraft server"
+storage: "sqlite"

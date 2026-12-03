@@ -1,0 +1,6 @@
+name: RubyProtect
+version: 1.0.0
+main: dev.rubyprotect.RubyProtectPlugin
+description: Passive security audit logging with asynchronous Discord webhook delivery.
+author: RubyProtect
+load: POSTWORLD

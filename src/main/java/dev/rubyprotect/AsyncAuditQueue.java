@@ -281,26 +281,25 @@ final class AsyncAuditQueue {
         for (AuditEvent event : events) {
             if (embeds.length() > 0) embeds.append(',');
             StringBuilder fields = new StringBuilder();
-            field(fields, "Category", event.category, true);
             field(fields, "Severity", event.severity, true);
             field(fields, "Player", event.player, true);
             field(fields, "UUID", event.uuid, true);
             field(fields, "IP", event.ip, true);
             field(fields, "Eagler", event.eagler ? "EAGLER" : "No", true);
-            field(fields, "Client brand", event.clientBrand, true);
-            field(fields, "Protocol", event.protocol, true);
-            field(fields, "Details", event.details, false);
+            field(fields, "Client brand", limit(event.clientBrand, 128), true);
+            field(fields, "Protocol", limit(event.protocol, 64), true);
             String evidence = event.evidence == null ? "{}" : event.evidence;
-            if (evidence.length() > 850) {
+            if (evidence.length() > 450) {
                 evidence = "{\"truncated\":true,\"preview\":"
-                        + Json.quote(evidence.substring(0, 780)) + "}";
+                        + Json.quote(evidence.substring(0, 380)) + "}";
             }
-            field(fields, "Evidence (JSON)", evidence, false);
+            field(fields, "Evidence", "```json\n" + prettyJson(evidence) + "\n```", false);
             SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
             format.setTimeZone(TimeZone.getTimeZone("UTC"));
             String timestamp = format.format(new Date(event.timestamp));
             embeds.append("{\"title\":").append(Json.quote("RubyProtect | " + event.category))
                     .append(",\"color\":").append(EventPolicy.color(event.severity))
+                    .append(",\"description\":").append(Json.quote(limit(event.details, 3800)))
                     .append(",\"fields\":[").append(fields).append("],\"footer\":{\"text\":")
                     .append(Json.quote(serverName)).append("},\"timestamp\":")
                     .append(Json.quote(timestamp)).append('}');
@@ -308,13 +307,81 @@ final class AsyncAuditQueue {
         return "{\"embeds\":[" + embeds + "]}";
     }
 
+    static String prettyJson(String json) {
+        StringBuilder formatted = new StringBuilder(json.length() + 32);
+        char[] stack = new char[64];
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        char previous = 0;
+        for (int i = 0; i < json.length(); i++) {
+            char current = json.charAt(i);
+            if (inString) {
+                formatted.append(current);
+                if (escaped) escaped = false;
+                else if (current == '\\') escaped = true;
+                else if (current == '"') inString = false;
+                previous = current;
+                continue;
+            }
+            if (current == '"') {
+                inString = true;
+                formatted.append(current);
+            } else if (current == '{' || current == '[') {
+                if (depth == stack.length) return json;
+                formatted.append(current);
+                stack[depth++] = current;
+                int next = nextNonWhitespace(json, i + 1);
+                if (next < json.length() && !isMatchingClose(current, json.charAt(next))) {
+                    formatted.append('\n');
+                    appendIndent(formatted, depth);
+                }
+            } else if (current == '}' || current == ']') {
+                if (depth == 0 || !isMatchingClose(stack[depth - 1], current)) return json;
+                if (previous != stack[depth - 1] && previous != '[' && previous != '{') {
+                    formatted.append('\n');
+                    appendIndent(formatted, depth - 1);
+                }
+                depth--;
+                formatted.append(current);
+            } else if (current == ',') {
+                formatted.append(",\n");
+                appendIndent(formatted, depth);
+            } else if (current == ':') {
+                formatted.append(": ");
+            } else if (!Character.isWhitespace(current)) {
+                formatted.append(current);
+            }
+            previous = current;
+        }
+        return inString || depth != 0 ? json : formatted.toString();
+    }
+
+    private static int nextNonWhitespace(String value, int start) {
+        while (start < value.length() && Character.isWhitespace(value.charAt(start))) start++;
+        return start;
+    }
+
+    private static boolean isMatchingClose(char open, char close) {
+        return (open == '{' && close == '}') || (open == '[' && close == ']');
+    }
+
+    private static void appendIndent(StringBuilder value, int depth) {
+        for (int i = 0; i < depth; i++) value.append("  ");
+    }
+
     private static void field(StringBuilder fields, String name, String value, boolean inline) {
         if (fields.length() > 0) fields.append(',');
-        String safe = value == null || value.isEmpty() ? "Unknown" : value;
-        if (safe.length() > 1000) safe = safe.substring(0, 997) + "...";
+        String safe = limit(value, 1000);
         fields.append("{\"name\":").append(Json.quote(name)).append(",\"value\":")
                 .append(Json.quote(safe))
                 .append(",\"inline\":").append(inline).append('}');
+    }
+
+    private static String limit(String value, int maximum) {
+        String safe = value == null || value.isEmpty() ? "Unknown" : value;
+        if (safe.length() > maximum) safe = safe.substring(0, maximum - 3) + "...";
+        return safe;
     }
 
     interface TestCallback {

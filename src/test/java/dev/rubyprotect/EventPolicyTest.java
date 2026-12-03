@@ -47,7 +47,36 @@ public class EventPolicyTest {
         String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
         assertTrue(payload.contains("\"title\":\"RubyProtect | general\",\"color\":"));
         assertFalse(payload.contains("\"title\":\"RubyProtect | general\"\",\"color\":"));
+        assertTrue(payload.contains("\"description\":\"test\""));
+        assertFalse(payload.contains("\"name\":\"Category\""));
         assertTrue(payload.contains("\"footer\":{\"text\":\"Test server\"}"));
+    }
+
+    @Test public void formatsOnlyJsonEvidenceAsAFencedPrettyCodeBlock() {
+        AuditEvent event = AuditEvent.of("general", "INFO", "alex", null, "", false,
+                "Command executed", "{\"command\":\"/say hello\",\"count\":2}");
+        String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
+        assertTrue(payload.contains("\"name\":\"Evidence\",\"value\":\"```json\\n{\\n  \\\"command\\\": \\\"/say hello\\\",\\n  \\\"count\\\": 2\\n}\\n```\""));
+        assertEquals(1, count(payload, "```"));
+        assertEquals("{\n  \"text\": \"a, b\",\n  \"list\": [\n    1,\n    2\n  ]\n}",
+                AsyncAuditQueue.prettyJson("{\"text\":\"a, b\",\"list\":[1,2]}"));
+    }
+
+    @Test public void leavesMalformedJsonEvidenceUnmodified() {
+        assertEquals("{broken", AsyncAuditQueue.prettyJson("{broken"));
+    }
+
+    @Test public void keepsEvidenceCodeFenceIntactWhenJsonIsLarge() {
+        StringBuilder preview = new StringBuilder("{\"data\":\"");
+        for (int i = 0; i < 800; i++) preview.append('x');
+        preview.append("\"}");
+        AuditEvent event = AuditEvent.of("inventory", "INFO", "alex", null, "", false,
+                "Inventory snapshot", preview.toString());
+        String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
+        assertTrue(payload.contains("\"name\":\"Evidence\",\"value\":\"```json\\n"));
+        assertTrue(payload.contains("\\n```\",\"inline\":false"));
+        assertTrue(payload.contains("\\\"truncated\\\": true"));
+        assertEquals(2, count(payload, "```"));
     }
 
     @Test public void decodesVanillaClientBrandPayloadAndEaglerBrand() {
@@ -57,5 +86,15 @@ public class EventPolicyTest {
         System.arraycopy(brand, 0, payload, 1, brand.length);
         assertEquals("EaglercraftX 1.8", ClientFingerprint.decodeBrand(payload));
         assertTrue(EventPolicy.looksLikeEagler(ClientFingerprint.decodeBrand(payload), "MC|Brand"));
+    }
+
+    private int count(String text, String value) {
+        int occurrences = 0;
+        int index = 0;
+        while ((index = text.indexOf(value, index)) >= 0) {
+            occurrences++;
+            index += value.length();
+        }
+        return occurrences;
     }
 }

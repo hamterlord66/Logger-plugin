@@ -4,3 +4,12 @@ main: dev.rubyprotect.RubyProtectPlugin
 description: Passive security audit logging with asynchronous Discord webhook delivery.
 author: RubyProtect
 load: POSTWORLD
+commands:
+  rubyp:
+    description: Reload RubyProtect configuration or test webhook delivery.
+    usage: /rubyp <reload|test>
+    permission: rubyprotect.admin
+permissions:
+  rubyprotect.admin:
+    description: Allows RubyProtect configuration reload and webhook tests.
+    default: op

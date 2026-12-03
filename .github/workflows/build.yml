@@ -71,6 +71,12 @@ jobs:
             sleep 2
           done
           grep -q 'Enabling RubyProtect v1.0.0' server.log || { cat server.log; exit 1; }
+          echo 'rubyp test' >&3
+          for attempt in $(seq 1 15); do
+            if grep -q 'RubyProtect has no webhook URLs configured' server.log; then break; fi
+            sleep 1
+          done
+          grep -q 'RubyProtect has no webhook URLs configured' server.log || { cat server.log; exit 1; }
           echo stop >&3
           wait "$SERVER_PID"
           exec 3>&-

@@ -1,12 +1,12 @@
 # RubyProtect
 
-RubyProtect is a passive Bukkit/Spigot audit logger. It observes server events, stores a local history, and asynchronously sends Discord embeds. It never cancels events or changes players, inventories, permissions, commands, or the world. There are deliberately **no commands**.
+RubyProtect is a passive Bukkit/Spigot audit logger. It observes server events, stores a local history, and asynchronously sends Discord embeds. It never cancels events or changes players, inventories, permissions, or the world. Its only commands are `/rubyp reload` and `/rubyp test`; both require operator permission by default.
 
 ## Install
 
 1. Download `RubyProtect-1.0.0.jar` from the workflow artifact or build it with `mvn clean test package`.
 2. Put the jar in the server's `plugins` directory and start the server once.
-3. Add the Discord webhook URLs in `plugins/RubyProtect/config.yml`, then restart.
+3. Add the Discord webhook URLs in `plugins/RubyProtect/config.yml`, then run `/rubyp reload` or restart.
 
 The only required configuration is webhook URLs. Empty URLs disable delivery for their route; observations continue to be recorded locally.
 
@@ -22,6 +22,8 @@ storage: "sqlite"
 ```
 
 High-severity events are delivered to `alerts` and their normal category route. Eagler-tagged events go to `eagler` when configured; high-severity Eagler events also go to `alerts`. All deliveries are grouped into Discord requests of up to 10 embeds. A bounded worker queue keeps network and database I/O off the server thread. Queue overflow is reported and drops the newest event. Webhook timeouts, rate limits, and transient server errors are retried asynchronously.
+
+Use `/rubyp reload` after editing the config file. `/rubyp test` sends a separate test embed to every configured route (alerts, identity, inventory, general, and optional Eagler) and reports delivery success/failure in game. Check the server console for HTTP status and Discord response details if a route test fails. Webhook URLs must be HTTPS Discord webhook URLs. If no routes are configured, the command explains this rather than claiming delivery.
 
 ## Recorded signals
 

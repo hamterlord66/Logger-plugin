@@ -35,7 +35,8 @@ public final class AuditEvent {
     }
 
     public String dedupeKey() {
-        String raw = category + "|" + player + "|" + details + "|" + (timestamp / 5000L);
+        String raw = category + "|" + uuid + "|" + player + "|" + ip + "|" + details + "|"
+                + evidence + "|" + (timestamp / 5000L);
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes("UTF-8"));
             StringBuilder result = new StringBuilder(64);

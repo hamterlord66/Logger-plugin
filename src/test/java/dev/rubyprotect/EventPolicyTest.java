@@ -26,4 +26,12 @@ public class EventPolicyTest {
     @Test public void jsonEscapesControlCharacters() {
         assertEquals("\"a\\n\\\"b\\\\c\"", Json.quote("a\n\"b\\c"));
     }
+
+    @Test public void distinctCommandEvidenceDoesNotCollapseIntoOneDedupeKey() {
+        AuditEvent give = AuditEvent.of("general", "INFO", "alex", null, "", false,
+                "Command executed", "{\"command\":\"/give alex diamond\"}");
+        AuditEvent ban = AuditEvent.of("general", "INFO", "alex", null, "", false,
+                "Command executed", "{\"command\":\"/ban alex\"}");
+        assertFalse(give.dedupeKey().equals(ban.dedupeKey()));
+    }
 }

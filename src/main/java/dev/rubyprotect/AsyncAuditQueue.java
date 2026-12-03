@@ -109,7 +109,8 @@ final class AsyncAuditQueue {
                         AuditEvent event = queued.event;
                         if (!store.record(event)) continue;
                         if (queued.testRoute != null) {
-                            send(queued.webhook, payload(java.util.Collections.singletonList(event)),
+                            send(queued.webhook, payload(serverName,
+                                    java.util.Collections.singletonList(event)),
                                     queued.testRoute, queued.callback);
                             continue;
                         }
@@ -149,7 +150,7 @@ final class AsyncAuditQueue {
             List<AuditEvent> chunk = new ArrayList<AuditEvent>();
             while (offset < events.size() && chunk.size() < BATCH_SIZE) {
                 chunk.add(events.get(offset));
-                if (payload(chunk).length() > 5500) {
+                if (payload(serverName, chunk).length() > 5500) {
                     chunk.remove(chunk.size() - 1);
                     break;
                 }
@@ -158,7 +159,7 @@ final class AsyncAuditQueue {
             if (chunk.isEmpty()) {
                 chunk.add(events.get(offset++));
             }
-            send(url, payload(chunk));
+            send(url, payload(serverName, chunk));
         }
     }
 
@@ -274,7 +275,7 @@ final class AsyncAuditQueue {
         return new ArrayList<String>(targets);
     }
 
-    private String payload(List<AuditEvent> events) {
+    static String payload(String serverName, List<AuditEvent> events) {
         StringBuilder embeds = new StringBuilder();
         for (AuditEvent event : events) {
             if (embeds.length() > 0) embeds.append(',');
@@ -295,7 +296,7 @@ final class AsyncAuditQueue {
             SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
             format.setTimeZone(TimeZone.getTimeZone("UTC"));
             String timestamp = format.format(new Date(event.timestamp));
-            embeds.append("{\"title\":\"RubyProtect | ").append(Json.quote(event.category))
+            embeds.append("{\"title\":").append(Json.quote("RubyProtect | " + event.category))
                     .append("\",\"color\":").append(EventPolicy.color(event.severity))
                     .append(",\"fields\":[").append(fields).append("],\"footer\":{\"text\":")
                     .append(Json.quote(serverName)).append("},\"timestamp\":")
@@ -304,7 +305,7 @@ final class AsyncAuditQueue {
         return "{\"embeds\":[" + embeds + "]}";
     }
 
-    private void field(StringBuilder fields, String name, String value, boolean inline) {
+    private static void field(StringBuilder fields, String name, String value, boolean inline) {
         if (fields.length() > 0) fields.append(',');
         String safe = value == null || value.isEmpty() ? "Unknown" : value;
         if (safe.length() > 1000) safe = safe.substring(0, 997) + "...";

@@ -5,6 +5,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import java.util.Collections;
 
 public class EventPolicyTest {
     @Test public void marksSensitiveCommandsWithoutBlockingThem() {
@@ -38,5 +39,14 @@ public class EventPolicyTest {
         AuditEvent ban = AuditEvent.of("general", "INFO", "alex", null, "", false,
                 "Command executed", "{\"command\":\"/ban alex\"}");
         assertFalse(give.dedupeKey().equals(ban.dedupeKey()));
+    }
+
+    @Test public void discordEmbedTitleIsValidJsonAndKeepsCategory() {
+        AuditEvent event = AuditEvent.of("general", "INFO", "alex", null, "", false,
+                "test", "{\"sample\":true}");
+        String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
+        assertTrue(payload.contains("\"title\":\"RubyProtect | general\""));
+        assertFalse(payload.contains("\"title\":\"RubyProtect | \"general\""));
+        assertTrue(payload.contains("\"footer\":{\"text\":\"Test server\"}"));
     }
 }

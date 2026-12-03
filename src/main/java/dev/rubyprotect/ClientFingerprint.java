@@ -42,11 +42,11 @@ final class ClientFingerprint {
         } catch (Exception ignored) {
             return "unavailable";
         }
+    }
 
-        private static ClassLoader integrationLoader(JavaPlugin plugin, String name) {
-            Plugin integration = plugin.getServer().getPluginManager().getPlugin(name);
-            return integration == null ? plugin.getClass().getClassLoader() : integration.getClass().getClassLoader();
-        }
+    private static ClassLoader integrationLoader(JavaPlugin plugin, String name) {
+        Plugin integration = plugin.getServer().getPluginManager().getPlugin(name);
+        return integration == null ? plugin.getClass().getClassLoader() : integration.getClass().getClassLoader();
     }
 
     private static String fromProtocolSupport(Object player, ClassLoader loader) {

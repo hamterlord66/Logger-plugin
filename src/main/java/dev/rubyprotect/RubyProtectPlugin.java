@@ -59,56 +59,56 @@ public final class RubyProtectPlugin extends JavaPlugin {
                 getConfig().set("webhooks." + route, "");
                 continue;
             }
-
-            private void registerOptionalRemoteCommandEvents() {
-                String[] eventClasses = {
-                        "io.papermc.paper.event.server.RemoteServerCommandEvent",
-                        "com.destroystokyo.paper.event.server.RemoteServerCommandEvent",
-                        "org.bukkit.event.server.RemoteServerCommandEvent"
-                };
-                for (String eventClassName : eventClasses) {
-                    try {
-                        Class<?> eventClass = Class.forName(eventClassName, false, getClass().getClassLoader());
-                        if (!Event.class.isAssignableFrom(eventClass)) continue;
-                        final Class<? extends Event> eventType = eventClass.asSubclass(Event.class);
-                        getServer().getPluginManager().registerEvent(eventType, listener, EventPriority.MONITOR,
-                                new EventExecutor() {
-                                    @Override public void execute(Listener ignored, Event event) {
-                                        observeRemoteCommand(event);
-                                    }
-                                }, this, true);
-                        getLogger().info("Registered optional remote-console command logging: " + eventClassName);
-                    } catch (ClassNotFoundException ignored) {
-                        // This server does not expose that optional event API.
-                    } catch (Exception e) {
-                        getLogger().fine("Could not register optional remote command event "
-                                + eventClassName + ": " + e.getMessage());
-                    }
-                }
-            }
-
-            private void observeRemoteCommand(Event event) {
-                if (event instanceof org.bukkit.event.server.ServerCommandEvent) {
-                    listener.onConsoleCommand((org.bukkit.event.server.ServerCommandEvent) event);
-                    return;
-                }
-                try {
-                    Object command = event.getClass().getMethod("getCommand").invoke(event);
-                    Object sender = event.getClass().getMethod("getSender").invoke(event);
-                    if (command != null) {
-                        listener.remoteCommandObserved(String.valueOf(command),
-                                sender == null ? event.getClass().getName() : sender.getClass().getName());
-                    }
-                } catch (Exception e) {
-                    getLogger().fine("Could not read remote command event: " + e.getMessage());
-                }
-            }
             configuredRoutes++;
         }
         if (configuredRoutes == 0)
             getLogger().warning("No HTTPS webhook URLs configured. Events will be recorded locally only.");
         else
             getLogger().info("Passive audit logging enabled with " + configuredRoutes + " webhook route(s).");
+    }
+
+    private void registerOptionalRemoteCommandEvents() {
+        String[] eventClasses = {
+                "io.papermc.paper.event.server.RemoteServerCommandEvent",
+                "com.destroystokyo.paper.event.server.RemoteServerCommandEvent",
+                "org.bukkit.event.server.RemoteServerCommandEvent"
+        };
+        for (String eventClassName : eventClasses) {
+            try {
+                Class<?> eventClass = Class.forName(eventClassName, false, getClass().getClassLoader());
+                if (!Event.class.isAssignableFrom(eventClass)) continue;
+                final Class<? extends Event> eventType = eventClass.asSubclass(Event.class);
+                getServer().getPluginManager().registerEvent(eventType, listener, EventPriority.MONITOR,
+                        new EventExecutor() {
+                            @Override public void execute(Listener ignored, Event event) {
+                                observeRemoteCommand(event);
+                            }
+                        }, this, true);
+                getLogger().info("Registered optional remote-console command logging: " + eventClassName);
+            } catch (ClassNotFoundException ignored) {
+                // This server does not expose that optional event API.
+            } catch (Exception e) {
+                getLogger().fine("Could not register optional remote command event "
+                        + eventClassName + ": " + e.getMessage());
+            }
+        }
+    }
+
+    private void observeRemoteCommand(Event event) {
+        if (event instanceof org.bukkit.event.server.ServerCommandEvent) {
+            listener.onConsoleCommand((org.bukkit.event.server.ServerCommandEvent) event);
+            return;
+        }
+        try {
+            Object command = event.getClass().getMethod("getCommand").invoke(event);
+            Object sender = event.getClass().getMethod("getSender").invoke(event);
+            if (command != null) {
+                listener.remoteCommandObserved(String.valueOf(command),
+                        sender == null ? event.getClass().getName() : sender.getClass().getName());
+            }
+        } catch (Exception e) {
+            getLogger().fine("Could not read remote command event: " + e.getMessage());
+        }
     }
 
     @Override public void onDisable() {

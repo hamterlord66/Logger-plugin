@@ -287,6 +287,8 @@ final class AsyncAuditQueue {
             field(fields, "UUID", event.uuid, true);
             field(fields, "IP", event.ip, true);
             field(fields, "Eagler", event.eagler ? "EAGLER" : "No", true);
+            field(fields, "Client brand", event.clientBrand, true);
+            field(fields, "Protocol", event.protocol, true);
             field(fields, "Details", event.details, false);
             String evidence = event.evidence == null ? "{}" : event.evidence;
             if (evidence.length() > 850) {

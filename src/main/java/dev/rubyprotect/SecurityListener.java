@@ -56,17 +56,22 @@ final class SecurityListener implements Listener {
     private final Map<UUID, Long> recentChatAt = new HashMap<UUID, Long>();
     private final Map<String, Deque<Long>> failedLogins = new LinkedHashMap<String, Deque<Long>>();
     private final Map<String, Long> loginAlertAt = new HashMap<String, Long>();
+    private final Map<UUID, ClientDetails> clientDetails = new HashMap<UUID, ClientDetails>();
 
     SecurityListener(JavaPlugin plugin, AsyncAuditQueue queue) {
         this.plugin = plugin;
         this.queue = queue;
     }
 
-    void brandReceived(Player player, String channel, String brand) {
+    void brandReceived(Player player, String channel, byte[] payload) {
+        String brand = ClientFingerprint.decodeBrand(payload);
+        ClientDetails details = new ClientDetails(brand, protocolVersion(player));
+        clientDetails.put(player.getUniqueId(), details);
         boolean detected = EventPolicy.looksLikeEagler(brand, channel);
         if (detected) eagler.add(player.getUniqueId());
-        emit("identity", detected ? "MEDIUM" : "INFO", player, "Client brand received",
+        emit("identity", detected ? "HIGH" : "INFO", player, "Client identified",
                 "{\"channel\":" + Json.quote(channel) + ",\"brand\":" + Json.quote(brand)
+                        + ",\"protocol\":" + Json.quote(details.protocol)
                         + ",\"eagler\":" + detected + "}");
     }
 
@@ -92,8 +97,11 @@ final class SecurityListener implements Listener {
         Player player = event.getPlayer();
         if (!active.add(player.getUniqueId()))
             emit("identity", "HIGH", player, "Duplicate active session UUID observed", "{}");
-        emit("identity", "INFO", player, "Player joined", "{\"brand\":\"unknown\",\"protocol\":"
-                + Json.quote(protocolVersion(player)) + "}");
+        ClientDetails details = clientDetails.get(player.getUniqueId());
+        emit("identity", "INFO", player, "Player joined",
+                "{\"brand\":" + Json.quote(details == null ? "pending" : details.brand)
+                        + ",\"protocol\":" + Json.quote(details == null
+                        ? protocolVersion(player) : details.protocol) + "}");
         snapshot(player, "join");
     }
 
@@ -108,6 +116,7 @@ final class SecurityListener implements Listener {
         emit("identity", "INFO", player, "Player quit", "{}");
         active.remove(player.getUniqueId());
         eagler.remove(player.getUniqueId());
+        clientDetails.remove(player.getUniqueId());
         hits.remove(player.getUniqueId());
         commandBursts.remove(player.getUniqueId());
         chatBursts.remove(player.getUniqueId());
@@ -139,8 +148,29 @@ final class SecurityListener implements Listener {
         String severity = EventPolicy.commandSeverity(command);
         String category = isIdentityCommand(command) ? "identity"
                 : command.toLowerCase(Locale.ROOT).startsWith("/give") ? "inventory" : "general";
-        emit(category, severity, "CONSOLE", null, "", false, "Console command executed",
-                "{\"command\":" + Json.quote(EventPolicy.redactCommand(command)) + "}");
+        org.bukkit.command.CommandSender sender = event.getSender();
+        String senderClass = sender.getClass().getName();
+        boolean remote = senderClass.toLowerCase(Locale.ROOT).contains("remote")
+                || senderClass.toLowerCase(Locale.ROOT).contains("rcon");
+        emit(category, severity, "CONSOLE", null, "", false,
+                remote ? "Remote console/panel command executed" : "Server console/panel command executed",
+                "{\"command\":" + Json.quote(EventPolicy.redactCommand(command))
+                        + ",\"source\":" + Json.quote(remote ? "RCON/REMOTE" : "CONSOLE/PANEL")
+                        + ",\"sender_class\":" + Json.quote(senderClass) + "}");
+    }
+
+    void remoteCommandObserved(String command, String senderClass) {
+        String normalized = command.startsWith("/") ? command : "/" + command;
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        String category = isIdentityCommand(normalized) ? "identity"
+                : lower.startsWith("/give") ? "inventory" : "general";
+        String source = senderClass.toLowerCase(Locale.ROOT).contains("rcon")
+                || senderClass.toLowerCase(Locale.ROOT).contains("remote") ? "RCON/REMOTE" : "CONSOLE/PANEL";
+        emit(category, EventPolicy.commandSeverity(normalized), "CONSOLE", null, "", false,
+                "Remote console/panel command executed",
+                "{\"command\":" + Json.quote(EventPolicy.redactCommand(normalized))
+                        + ",\"source\":" + Json.quote(source)
+                        + ",\"sender_class\":" + Json.quote(senderClass) + "}");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -365,8 +395,11 @@ final class SecurityListener implements Listener {
     }
 
     private void emit(String category, String severity, Player player, String details, String evidence) {
+        ClientDetails client = clientDetails.get(player.getUniqueId());
         queue.offer(AuditEvent.of(category, severity, player.getName(), player.getUniqueId(),
-                ip(player), eagler.contains(player.getUniqueId()), details, evidence));
+                ip(player), eagler.contains(player.getUniqueId()), details, evidence,
+                client == null ? "" : client.brand,
+                client == null ? protocolVersion(player) : client.protocol));
     }
 
     private void emit(String category, String severity, String player, UUID uuid, String ip,
@@ -380,11 +413,16 @@ final class SecurityListener implements Listener {
     }
 
     private String protocolVersion(Player player) {
-        try {
-            Object value = player.getClass().getMethod("getProtocolVersion").invoke(player);
-            return String.valueOf(value);
-        } catch (Exception ignored) {
-            return "unavailable";
+        return ClientFingerprint.protocolVersion(player, (JavaPlugin) plugin);
+    }
+
+    private static final class ClientDetails {
+        private final String brand;
+        private final String protocol;
+
+        private ClientDetails(String brand, String protocol) {
+            this.brand = brand;
+            this.protocol = protocol;
         }
     }
 

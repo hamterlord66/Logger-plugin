@@ -1,6 +1,10 @@
 package dev.rubyprotect;
 
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventExecutor;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 
 public final class RubyProtectPlugin extends JavaPlugin {
     private AsyncAuditQueue queue;
@@ -23,8 +27,7 @@ public final class RubyProtectPlugin extends JavaPlugin {
                 new org.bukkit.plugin.messaging.PluginMessageListener() {
                     @Override public void onPluginMessageReceived(String channel,
                             org.bukkit.entity.Player player, byte[] message) {
-                        String brand = new String(message, java.nio.charset.StandardCharsets.UTF_8);
-                        listener.brandReceived(player, channel, brand);
+                        listener.brandReceived(player, channel, message);
                     }
                 };
         try {
@@ -37,6 +40,7 @@ public final class RubyProtectPlugin extends JavaPlugin {
         } catch (Exception e) {
             getLogger().fine("Namespaced client-brand channel unavailable: " + e.getMessage());
         }
+        registerOptionalRemoteCommandEvents();
     }
 
     void reloadSettings() {
@@ -54,6 +58,47 @@ public final class RubyProtectPlugin extends JavaPlugin {
                 getLogger().warning("Webhook route '" + route + "' must use HTTPS; that route is disabled.");
                 getConfig().set("webhooks." + route, "");
                 continue;
+            }
+
+            private void registerOptionalRemoteCommandEvents() {
+                String[] eventClasses = {
+                        "io.papermc.paper.event.server.RemoteServerCommandEvent",
+                        "com.destroystokyo.paper.event.server.RemoteServerCommandEvent",
+                        "org.bukkit.event.server.RemoteServerCommandEvent"
+                };
+                for (String eventClassName : eventClasses) {
+                    try {
+                        Class<?> eventClass = Class.forName(eventClassName, false, getClass().getClassLoader());
+                        if (!Event.class.isAssignableFrom(eventClass)) continue;
+                        final Class<? extends Event> eventType = eventClass.asSubclass(Event.class);
+                        if (org.bukkit.event.server.ServerCommandEvent.class.isAssignableFrom(eventType)) continue;
+                        getServer().getPluginManager().registerEvent(eventType, listener, EventPriority.MONITOR,
+                                new EventExecutor() {
+                                    @Override public void execute(Listener ignored, Event event) {
+                                        observeRemoteCommand(event);
+                                    }
+                                }, this, true);
+                        getLogger().info("Registered optional remote-console command logging: " + eventClassName);
+                    } catch (ClassNotFoundException ignored) {
+                        // This server does not expose that optional event API.
+                    } catch (Exception e) {
+                        getLogger().fine("Could not register optional remote command event "
+                                + eventClassName + ": " + e.getMessage());
+                    }
+                }
+            }
+
+            private void observeRemoteCommand(Event event) {
+                try {
+                    Object command = event.getClass().getMethod("getCommand").invoke(event);
+                    Object sender = event.getClass().getMethod("getSender").invoke(event);
+                    if (command != null) {
+                        listener.remoteCommandObserved(String.valueOf(command),
+                                sender == null ? event.getClass().getName() : sender.getClass().getName());
+                    }
+                } catch (Exception e) {
+                    getLogger().fine("Could not read remote command event: " + e.getMessage());
+                }
             }
             configuredRoutes++;
         }

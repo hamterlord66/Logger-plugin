@@ -13,10 +13,18 @@ public final class AuditEvent {
     public final boolean eagler;
     public final String details;
     public final String evidence;
+    public final String clientBrand;
+    public final String protocol;
     public final long timestamp;
 
     public AuditEvent(String category, String severity, String player, String uuid, String ip,
                       boolean eagler, String details, String evidence, long timestamp) {
+        this(category, severity, player, uuid, ip, eagler, details, evidence, "", "unavailable", timestamp);
+    }
+
+    public AuditEvent(String category, String severity, String player, String uuid, String ip,
+                      boolean eagler, String details, String evidence, String clientBrand,
+                      String protocol, long timestamp) {
         this.category = category;
         this.severity = severity;
         this.player = player;
@@ -25,6 +33,8 @@ public final class AuditEvent {
         this.eagler = eagler;
         this.details = details;
         this.evidence = evidence;
+        this.clientBrand = clientBrand == null ? "" : clientBrand;
+        this.protocol = protocol == null ? "unavailable" : protocol;
         this.timestamp = timestamp;
     }
 
@@ -32,6 +42,13 @@ public final class AuditEvent {
                                 String ip, boolean eagler, String details, String evidence) {
         return new AuditEvent(category, severity, player, uuid == null ? "" : uuid.toString(),
                 ip, eagler, details, evidence, System.currentTimeMillis());
+    }
+
+    public static AuditEvent of(String category, String severity, String player, UUID uuid,
+                                String ip, boolean eagler, String details, String evidence,
+                                String clientBrand, String protocol) {
+        return new AuditEvent(category, severity, player, uuid == null ? "" : uuid.toString(),
+                ip, eagler, details, evidence, clientBrand, protocol, System.currentTimeMillis());
     }
 
     public String dedupeKey() {

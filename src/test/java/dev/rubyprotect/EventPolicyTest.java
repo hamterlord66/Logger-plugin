@@ -49,4 +49,13 @@ public class EventPolicyTest {
         assertFalse(payload.contains("\"title\":\"RubyProtect | general\"\",\"color\":"));
         assertTrue(payload.contains("\"footer\":{\"text\":\"Test server\"}"));
     }
+
+    @Test public void decodesVanillaClientBrandPayloadAndEaglerBrand() {
+        byte[] brand = "EaglercraftX 1.8".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] payload = new byte[brand.length + 1];
+        payload[0] = (byte) brand.length;
+        System.arraycopy(brand, 0, payload, 1, brand.length);
+        assertEquals("EaglercraftX 1.8", ClientFingerprint.decodeBrand(payload));
+        assertTrue(EventPolicy.looksLikeEagler(ClientFingerprint.decodeBrand(payload), "MC|Brand"));
+    }
 }

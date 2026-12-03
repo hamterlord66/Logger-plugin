@@ -25,7 +25,9 @@ High-severity events are delivered to `alerts` and their normal category route. 
 
 ## Recorded signals
 
-The built-in Bukkit listener records login attempts, joins/quits/kicks, UUID/name/IP, client brand and a best-effort protocol version, Eagler brand detection, player and console commands, player chat, world changes, death/respawn, teleport/portal events, container access, inventory snapshots (join, quit, death, world change, container close), inventory clicks, item drops/pickups, block edits, and observed player hit rates. Sensitive commands, credential-like links, edits to sensitive blocks, and impossible stack/enchantment values are marked with higher severity. Records include timestamps, server name, player context, and JSON evidence.
+The built-in Bukkit listener records login attempts, joins/quits/kicks, UUID/name/IP, client brand and a best-effort protocol version, Eagler brand detection, player and console commands, player chat, world changes, death/respawn, teleport/portal events, container access, inventory snapshots (join, quit, death, world change, container close), inventory clicks, item drops/pickups, block edits, and observed player hit rates. Sensitive commands, credential-like links, edits to sensitive blocks, impossible stack/enchantment values, repeated failed connections, command bursts, chat bursts, and repeated chat messages are marked with higher severity. Common authentication commands have their arguments redacted from command evidence. Records include timestamps, server name, player context, and JSON evidence.
+
+Webhook batches are split to stay below Discord's aggregate embed-size limit; empty category routes fall back to `general`. Webhook failures are isolated from the server thread.
 
 ## Storage
 

@@ -33,7 +33,8 @@ final class AsyncAuditQueue {
 
     AsyncAuditQueue(JavaPlugin plugin, String serverName, SQLiteStore store) {
         this.plugin = plugin;
-        this.serverName = serverName;
+        this.serverName = serverName == null ? "Minecraft server"
+                : serverName.substring(0, Math.min(128, serverName.length()));
         this.store = store;
     }
 
@@ -98,7 +99,25 @@ final class AsyncAuditQueue {
     }
 
     private void deliver(String url, List<AuditEvent> events) {
-        String body = payload(events);
+        int offset = 0;
+        while (running && offset < events.size()) {
+            List<AuditEvent> chunk = new ArrayList<AuditEvent>();
+            while (offset < events.size() && chunk.size() < BATCH_SIZE) {
+                chunk.add(events.get(offset));
+                if (payload(chunk).length() > 5500) {
+                    chunk.remove(chunk.size() - 1);
+                    break;
+                }
+                offset++;
+            }
+            if (chunk.isEmpty()) {
+                chunk.add(events.get(offset++));
+            }
+            send(url, payload(chunk));
+        }
+    }
+
+    private void send(String url, String body) {
         int attempts = 0;
         while (running && attempts++ < 3) {
             HttpURLConnection connection = null;
@@ -157,10 +176,18 @@ final class AsyncAuditQueue {
         LinkedHashSet<String> targets = new LinkedHashSet<String>();
         String eagler = plugin.getConfig().getString("webhooks.eagler", "");
         if (event.eagler && !eagler.trim().isEmpty()) targets.add(eagler);
-        else if ("identity".equals(event.category)) targets.add(plugin.getConfig().getString("webhooks.identity", ""));
-        else if ("inventory".equals(event.category)) targets.add(plugin.getConfig().getString("webhooks.inventory", ""));
-        else targets.add(plugin.getConfig().getString("webhooks.general", ""));
+        else {
+            String categoryRoute = "identity".equals(event.category)
+                    ? plugin.getConfig().getString("webhooks.identity", "")
+                    : "inventory".equals(event.category)
+                    ? plugin.getConfig().getString("webhooks.inventory", "")
+                    : plugin.getConfig().getString("webhooks.general", "");
+            if (categoryRoute.trim().isEmpty())
+                categoryRoute = plugin.getConfig().getString("webhooks.general", "");
+            if (!categoryRoute.trim().isEmpty()) targets.add(categoryRoute);
+        }
         if ("HIGH".equals(event.severity)) targets.add(plugin.getConfig().getString("webhooks.alerts", ""));
+        targets.remove("");
         return new ArrayList<String>(targets);
     }
 

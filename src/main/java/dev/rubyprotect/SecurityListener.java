@@ -36,6 +36,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +49,13 @@ final class SecurityListener implements Listener {
     private final Set<UUID> active = new HashSet<UUID>();
     private final Map<UUID, Deque<Long>> hits = new HashMap<UUID, Deque<Long>>();
     private final Map<UUID, Long> lastCombat = new HashMap<UUID, Long>();
+    private final Map<UUID, Deque<Long>> commandBursts = new HashMap<UUID, Deque<Long>>();
+    private final Map<UUID, Deque<Long>> chatBursts = new HashMap<UUID, Deque<Long>>();
+    private final Map<UUID, String> recentChat = new HashMap<UUID, String>();
+    private final Map<UUID, Integer> repeatedChat = new HashMap<UUID, Integer>();
+    private final Map<UUID, Long> recentChatAt = new HashMap<UUID, Long>();
+    private final Map<String, Deque<Long>> failedLogins = new LinkedHashMap<String, Deque<Long>>();
+    private final Map<String, Long> loginAlertAt = new HashMap<String, Long>();
 
     SecurityListener(JavaPlugin plugin, AsyncAuditQueue queue) {
         this.plugin = plugin;
@@ -66,6 +74,8 @@ final class SecurityListener implements Listener {
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         InetAddress address = event.getAddress();
         String ip = address == null ? "" : address.getHostAddress();
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED)
+            trackFailedLogin(ip, event.getLoginResult().name());
         emit("identity", "INFO", event.getName(), event.getUniqueId(), ip, false,
                 "Connection attempt (" + event.getLoginResult().name() + ")",
                 "{\"result\":" + Json.quote(event.getLoginResult().name()) + "}");
@@ -99,6 +109,11 @@ final class SecurityListener implements Listener {
         active.remove(player.getUniqueId());
         eagler.remove(player.getUniqueId());
         hits.remove(player.getUniqueId());
+        commandBursts.remove(player.getUniqueId());
+        chatBursts.remove(player.getUniqueId());
+        recentChat.remove(player.getUniqueId());
+        repeatedChat.remove(player.getUniqueId());
+        recentChatAt.remove(player.getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -110,11 +125,12 @@ final class SecurityListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         String command = event.getMessage();
+        trackPlayerBurst(commandBursts, event.getPlayer(), "Unusually high command rate", 10000L, 20);
         String severity = EventPolicy.commandSeverity(command);
         String category = isIdentityCommand(command) ? "identity"
                 : command.toLowerCase(Locale.ROOT).startsWith("/give") ? "inventory" : "general";
         emit(category, severity, event.getPlayer(), "Command executed", "{\"command\":"
-                + Json.quote(command) + "}");
+                + Json.quote(EventPolicy.redactCommand(command)) + "}");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -124,7 +140,7 @@ final class SecurityListener implements Listener {
         String category = isIdentityCommand(command) ? "identity"
                 : command.toLowerCase(Locale.ROOT).startsWith("/give") ? "inventory" : "general";
         emit(category, severity, "CONSOLE", null, "", false, "Console command executed",
-                "{\"command\":" + Json.quote(command) + "}");
+                "{\"command\":" + Json.quote(EventPolicy.redactCommand(command)) + "}");
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -134,6 +150,19 @@ final class SecurityListener implements Listener {
         final String severity = EventPolicy.chatSeverity(message);
         plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
             @Override public void run() {
+                trackPlayerBurst(chatBursts, player, "Unusually high chat rate", 10000L, 12);
+                long now = System.currentTimeMillis();
+                Long previousAt = recentChatAt.get(player.getUniqueId());
+                Integer repeatCount = message.equals(recentChat.get(player.getUniqueId()))
+                        && previousAt != null && now - previousAt < 30000L
+                        ? repeatedChat.containsKey(player.getUniqueId())
+                        ? repeatedChat.get(player.getUniqueId()) + 1 : 2 : 1;
+                recentChat.put(player.getUniqueId(), message);
+                repeatedChat.put(player.getUniqueId(), repeatCount);
+                recentChatAt.put(player.getUniqueId(), now);
+                if (repeatCount >= 5)
+                    emit("alerts", "MEDIUM", player, "Repeated identical chat message",
+                            "{\"repetitions\":" + repeatCount + ",\"message\":" + Json.quote(message) + "}");
                 emit("general", severity, player, "Chat message",
                         "{\"message\":" + Json.quote(message) + "}");
             }
@@ -357,5 +386,48 @@ final class SecurityListener implements Listener {
         } catch (Exception ignored) {
             return "unavailable";
         }
+    }
+
+    private void trackFailedLogin(String ip, String result) {
+        if (ip == null || ip.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        synchronized (failedLogins) {
+            Deque<Long> attempts = failedLogins.get(ip);
+            if (attempts == null) {
+                if (failedLogins.size() >= 2048) {
+                    String oldest = failedLogins.keySet().iterator().next();
+                    failedLogins.remove(oldest);
+                    loginAlertAt.remove(oldest);
+                }
+                attempts = new ArrayDeque<Long>();
+                failedLogins.put(ip, attempts);
+            }
+            attempts.addLast(now);
+            while (!attempts.isEmpty() && now - attempts.peekFirst() > 60000L)
+                attempts.removeFirst();
+            Long lastAlert = loginAlertAt.get(ip);
+            if (attempts.size() >= 5 && (lastAlert == null || now - lastAlert > 60000L)) {
+                loginAlertAt.put(ip, now);
+                emit("alerts", "HIGH", "Unknown", null, ip, false,
+                        "Repeated failed connection attempts",
+                        "{\"attempts_last_minute\":" + attempts.size() + ",\"last_result\":"
+                                + Json.quote(result) + "}");
+            }
+        }
+    }
+
+    private void trackPlayerBurst(Map<UUID, Deque<Long>> windows, Player player,
+                                  String description, long windowMillis, int threshold) {
+        long now = System.currentTimeMillis();
+        Deque<Long> times = windows.get(player.getUniqueId());
+        if (times == null) {
+            times = new ArrayDeque<Long>();
+            windows.put(player.getUniqueId(), times);
+        }
+        times.addLast(now);
+        while (!times.isEmpty() && now - times.peekFirst() > windowMillis) times.removeFirst();
+        if (times.size() == threshold)
+            emit("alerts", "MEDIUM", player, description,
+                    "{\"events_in_window\":" + times.size() + ",\"window_ms\":" + windowMillis + "}");
     }
 }

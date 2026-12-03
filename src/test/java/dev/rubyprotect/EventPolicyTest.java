@@ -27,6 +27,11 @@ public class EventPolicyTest {
         assertEquals("\"a\\n\\\"b\\\\c\"", Json.quote("a\n\"b\\c"));
     }
 
+    @Test public void redactsCommonAuthenticationCommandArguments() {
+        assertEquals("/login <redacted>", EventPolicy.redactCommand("/login CorrectHorseBatteryStaple"));
+        assertEquals("/say public message", EventPolicy.redactCommand("/say public message"));
+    }
+
     @Test public void distinctCommandEvidenceDoesNotCollapseIntoOneDedupeKey() {
         AuditEvent give = AuditEvent.of("general", "INFO", "alex", null, "", false,
                 "Command executed", "{\"command\":\"/give alex diamond\"}");

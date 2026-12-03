@@ -29,6 +29,18 @@ final class EventPolicy {
         return value.contains("eagler") || value.contains("eaglercraft") || value.contains("lax1dude");
     }
 
+    static String redactCommand(String command) {
+        if (command == null) return "";
+        String trimmed = command.trim();
+        int separator = trimmed.indexOf(' ');
+        String name = (separator < 0 ? trimmed : trimmed.substring(0, separator)).toLowerCase(Locale.ROOT);
+        if (name.equals("/login") || name.equals("/l") || name.equals("/register")
+                || name.equals("/reg") || name.equals("/changepassword")
+                || name.equals("/cp") || name.equals("/password"))
+            return separator < 0 ? trimmed : trimmed.substring(0, separator) + " <redacted>";
+        return command;
+    }
+
     static int color(String severity) {
         if ("HIGH".equals(severity)) return 0xE74C3C;
         if ("MEDIUM".equals(severity)) return 0xF1C40F;

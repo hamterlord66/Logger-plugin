@@ -8,6 +8,21 @@ public final class RubyProtectPlugin extends JavaPlugin {
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        int configuredRoutes = 0;
+        for (String route : new String[] {"alerts", "identity", "inventory", "general", "eagler"}) {
+            String webhook = getConfig().getString("webhooks." + route, "");
+            if (webhook == null || webhook.trim().isEmpty()) continue;
+            if (!webhook.startsWith("https://")) {
+                getLogger().warning("Webhook route '" + route + "' must use HTTPS; that route is disabled.");
+                getConfig().set("webhooks." + route, "");
+                continue;
+            }
+            configuredRoutes++;
+        }
+        if (configuredRoutes == 0)
+            getLogger().warning("No HTTPS webhook URLs configured. Events will be recorded locally only.");
+        else
+            getLogger().info("Passive audit logging enabled with " + configuredRoutes + " webhook route(s).");
         SQLiteStore store = new SQLiteStore(this);
         queue = new AsyncAuditQueue(this, getConfig().getString("server-name", "Minecraft server"), store);
         queue.start();

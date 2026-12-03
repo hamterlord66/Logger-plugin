@@ -158,16 +158,16 @@ final class SQLiteStore {
 
     private void createTables() throws Exception {
         Statement statement = connection.createStatement();
-        statement.executeUpdate("CREATE TABLE IF NOT EXISTS events (dedupe_key VARCHAR(255) PRIMARY KEY, category VARCHAR(64), severity VARCHAR(16), player VARCHAR(64), uuid VARCHAR(64), ip VARCHAR(128), eagler INTEGER, details TEXT, evidence TEXT, created_at BIGINT)");
-        statement.executeUpdate("CREATE TABLE IF NOT EXISTS identities (uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(128), first_seen BIGINT, last_seen BIGINT, PRIMARY KEY(uuid,ip))");
+        statement.executeUpdate("CREATE TABLE IF NOT EXISTS events (dedupe_key VARCHAR(64) PRIMARY KEY, category VARCHAR(64), severity VARCHAR(16), player VARCHAR(64), uuid VARCHAR(64), ip VARCHAR(45), eagler INTEGER, details TEXT, evidence TEXT, created_at BIGINT)");
+        statement.executeUpdate("CREATE TABLE IF NOT EXISTS identities (uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(45), first_seen BIGINT, last_seen BIGINT, PRIMARY KEY(uuid,ip))");
         statement.executeUpdate("CREATE TABLE IF NOT EXISTS identity_names (uuid VARCHAR(64), name VARCHAR(64), first_seen BIGINT, last_seen BIGINT, PRIMARY KEY(uuid,name))");
         statement.executeUpdate(mysql
                 ? "CREATE TABLE IF NOT EXISTS inventory_snapshots (id BIGINT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(64), name VARCHAR(64), evidence TEXT, created_at BIGINT)"
                 : "CREATE TABLE IF NOT EXISTS inventory_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid VARCHAR(64), name VARCHAR(64), evidence TEXT, created_at BIGINT)");
         statement.executeUpdate(mysql
-                ? "CREATE TABLE IF NOT EXISTS ban_history (id BIGINT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(128), details TEXT, created_at BIGINT)"
-                : "CREATE TABLE IF NOT EXISTS ban_history (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(128), details TEXT, created_at BIGINT)");
-        statement.executeUpdate("CREATE TABLE IF NOT EXISTS alt_links (uuid_a VARCHAR(64), uuid_b VARCHAR(64), ip VARCHAR(128), first_seen BIGINT, last_seen BIGINT, risk_score INTEGER, PRIMARY KEY(uuid_a,uuid_b,ip))");
+                ? "CREATE TABLE IF NOT EXISTS ban_history (id BIGINT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(45), details TEXT, created_at BIGINT)"
+                : "CREATE TABLE IF NOT EXISTS ban_history (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(45), details TEXT, created_at BIGINT)");
+        statement.executeUpdate("CREATE TABLE IF NOT EXISTS alt_links (uuid_a VARCHAR(64), uuid_b VARCHAR(64), ip VARCHAR(45), first_seen BIGINT, last_seen BIGINT, risk_score INTEGER, PRIMARY KEY(uuid_a,uuid_b,ip))");
         statement.close();
     }
 

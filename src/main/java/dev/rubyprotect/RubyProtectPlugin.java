@@ -2,9 +2,9 @@ package dev.rubyprotect;
 
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.event.Event;
-import org.bukkit.event.EventExecutor;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.plugin.EventExecutor;
 
 public final class RubyProtectPlugin extends JavaPlugin {
     private AsyncAuditQueue queue;

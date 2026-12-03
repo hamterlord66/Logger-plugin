@@ -52,8 +52,12 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=1.20.4
-          BUILD=$(curl -fsSL "https://api.papermc.io/v2/projects/paper/versions/${VERSION}" | jq -r '.builds[-1]')
-          curl -fsSL "https://api.papermc.io/v2/projects/paper/versions/${VERSION}/builds/${BUILD}/downloads/paper-${VERSION}-${BUILD}.jar" -o paper.jar
+          USER_AGENT="RubyProtect-CI/1.0 (github.com/hamterlord66/Logger-plugin)"
+          DOWNLOAD_URL=$(curl -fsSL -H "User-Agent: ${USER_AGENT}" \
+            "https://fill.papermc.io/v3/projects/paper/versions/${VERSION}/builds" \
+            | jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".url)')
+          test "${DOWNLOAD_URL}" != "null"
+          curl -fsSL -H "User-Agent: ${USER_AGENT}" "${DOWNLOAD_URL}" -o paper.jar
           mkdir -p plugins
           cp artifacts/RubyProtect-1.0.0.jar plugins/
           echo 'eula=true' > eula.txt

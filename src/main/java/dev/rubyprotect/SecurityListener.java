@@ -45,7 +45,9 @@ final class SecurityListener implements Listener {
     private final JavaPlugin plugin;
     private final AsyncAuditQueue queue;
     private final Set<UUID> eagler = new HashSet<UUID>();
+    private final Set<UUID> active = new HashSet<UUID>();
     private final Map<UUID, Deque<Long>> hits = new HashMap<UUID, Deque<Long>>();
+    private final Map<UUID, Long> lastCombat = new HashMap<UUID, Long>();
 
     SecurityListener(JavaPlugin plugin, AsyncAuditQueue queue) {
         this.plugin = plugin;
@@ -78,6 +80,8 @@ final class SecurityListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        if (!active.add(player.getUniqueId()))
+            emit("identity", "HIGH", player, "Duplicate active session UUID observed", "{}");
         emit("identity", "INFO", player, "Player joined", "{\"brand\":\"unknown\",\"protocol\":"
                 + Json.quote(protocolVersion(player)) + "}");
         snapshot(player, "join");
@@ -86,8 +90,13 @@ final class SecurityListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        Long combatAt = lastCombat.remove(player.getUniqueId());
+        if (combatAt != null && System.currentTimeMillis() - combatAt < 30000L)
+            emit("alerts", "MEDIUM", player, "Player left shortly after combat",
+                    "{\"seconds_since_hit\":" + ((System.currentTimeMillis() - combatAt) / 1000L) + "}");
         snapshot(player, "quit");
         emit("identity", "INFO", player, "Player quit", "{}");
+        active.remove(player.getUniqueId());
         eagler.remove(player.getUniqueId());
         hits.remove(player.getUniqueId());
     }
@@ -258,6 +267,7 @@ final class SecurityListener implements Listener {
         }
         long now = System.currentTimeMillis();
         samples.addLast(now);
+        lastCombat.put(attacker.getUniqueId(), now);
         while (!samples.isEmpty() && now - samples.peekFirst() > 1000L) samples.removeFirst();
         if (samples.size() > 15) {
             Entity target = event.getEntity();

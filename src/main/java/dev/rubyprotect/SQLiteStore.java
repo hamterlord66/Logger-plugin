@@ -96,6 +96,37 @@ final class SQLiteStore {
             }
             previous.close();
             bans.close();
+            PreparedStatement oldIps = connection.prepareStatement(
+                    "SELECT ip FROM identities WHERE uuid=? AND ip<>? LIMIT 1");
+            oldIps.setString(1, event.uuid);
+            oldIps.setString(2, event.ip);
+            ResultSet ipRows = oldIps.executeQuery();
+            if (ipRows.next()) {
+                related.add(AuditEvent.of("identity", "MEDIUM", event.player,
+                        java.util.UUID.fromString(event.uuid), event.ip, event.eagler,
+                        "IP differs from previously observed address",
+                        "{\"previous_ip\":" + Json.quote(ipRows.getString(1)) + "}"));
+            }
+            ipRows.close();
+            oldIps.close();
+            PreparedStatement oldNames = connection.prepareStatement(
+                    "SELECT name FROM identity_names WHERE uuid=? AND name<>? LIMIT 5");
+            oldNames.setString(1, event.uuid);
+            oldNames.setString(2, event.player);
+            ResultSet nameRows = oldNames.executeQuery();
+            StringBuilder names = new StringBuilder();
+            while (nameRows.next()) {
+                if (names.length() > 0) names.append(',');
+                names.append(Json.quote(nameRows.getString(1)));
+            }
+            nameRows.close();
+            oldNames.close();
+            if (names.length() > 0) {
+                related.add(AuditEvent.of("identity", "MEDIUM", event.player,
+                        java.util.UUID.fromString(event.uuid), event.ip, event.eagler,
+                        "Username differs from previously observed name(s)",
+                        "{\"previous_names\":[" + names + "]}"));
+            }
         } catch (Exception e) {
             disabled = true;
             plugin.getLogger().warning("Could not query identity history: " + e.getMessage());
@@ -129,6 +160,7 @@ final class SQLiteStore {
         Statement statement = connection.createStatement();
         statement.executeUpdate("CREATE TABLE IF NOT EXISTS events (dedupe_key VARCHAR(255) PRIMARY KEY, category VARCHAR(64), severity VARCHAR(16), player VARCHAR(64), uuid VARCHAR(64), ip VARCHAR(128), eagler INTEGER, details TEXT, evidence TEXT, created_at BIGINT)");
         statement.executeUpdate("CREATE TABLE IF NOT EXISTS identities (uuid VARCHAR(64), name VARCHAR(64), ip VARCHAR(128), first_seen BIGINT, last_seen BIGINT, PRIMARY KEY(uuid,ip))");
+        statement.executeUpdate("CREATE TABLE IF NOT EXISTS identity_names (uuid VARCHAR(64), name VARCHAR(64), first_seen BIGINT, last_seen BIGINT, PRIMARY KEY(uuid,name))");
         statement.executeUpdate(mysql
                 ? "CREATE TABLE IF NOT EXISTS inventory_snapshots (id BIGINT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(64), name VARCHAR(64), evidence TEXT, created_at BIGINT)"
                 : "CREATE TABLE IF NOT EXISTS inventory_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid VARCHAR(64), name VARCHAR(64), evidence TEXT, created_at BIGINT)");
@@ -166,6 +198,32 @@ final class SQLiteStore {
         }
         update.executeUpdate();
         update.close();
+        String nameLookup = "SELECT first_seen FROM identity_names WHERE uuid=? AND name=?";
+        PreparedStatement nameQuery = connection.prepareStatement(nameLookup);
+        nameQuery.setString(1, event.uuid);
+        nameQuery.setString(2, event.player);
+        ResultSet knownName = nameQuery.executeQuery();
+        boolean nameExists = knownName.next();
+        long nameFirstSeen = nameExists ? knownName.getLong(1) : event.timestamp;
+        knownName.close();
+        nameQuery.close();
+        PreparedStatement nameUpdate;
+        if (nameExists) {
+            nameUpdate = connection.prepareStatement(
+                    "UPDATE identity_names SET last_seen=? WHERE uuid=? AND name=?");
+            nameUpdate.setLong(1, event.timestamp);
+            nameUpdate.setString(2, event.uuid);
+            nameUpdate.setString(3, event.player);
+        } else {
+            nameUpdate = connection.prepareStatement(
+                    "INSERT INTO identity_names(uuid,name,first_seen,last_seen) VALUES(?,?,?,?)");
+            nameUpdate.setString(1, event.uuid);
+            nameUpdate.setString(2, event.player);
+            nameUpdate.setLong(3, nameFirstSeen);
+            nameUpdate.setLong(4, event.timestamp);
+        }
+        nameUpdate.executeUpdate();
+        nameUpdate.close();
         if (event.ip != null && !event.ip.isEmpty()) {
             PreparedStatement linked = connection.prepareStatement(
                     "SELECT uuid,first_seen FROM identities WHERE ip=? AND uuid<>?");

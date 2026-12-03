@@ -71,7 +71,6 @@ public final class RubyProtectPlugin extends JavaPlugin {
                         Class<?> eventClass = Class.forName(eventClassName, false, getClass().getClassLoader());
                         if (!Event.class.isAssignableFrom(eventClass)) continue;
                         final Class<? extends Event> eventType = eventClass.asSubclass(Event.class);
-                        if (org.bukkit.event.server.ServerCommandEvent.class.isAssignableFrom(eventType)) continue;
                         getServer().getPluginManager().registerEvent(eventType, listener, EventPriority.MONITOR,
                                 new EventExecutor() {
                                     @Override public void execute(Listener ignored, Event event) {
@@ -89,6 +88,10 @@ public final class RubyProtectPlugin extends JavaPlugin {
             }
 
             private void observeRemoteCommand(Event event) {
+                if (event instanceof org.bukkit.event.server.ServerCommandEvent) {
+                    listener.onConsoleCommand((org.bukkit.event.server.ServerCommandEvent) event);
+                    return;
+                }
                 try {
                     Object command = event.getClass().getMethod("getCommand").invoke(event);
                     Object sender = event.getClass().getMethod("getSender").invoke(event);

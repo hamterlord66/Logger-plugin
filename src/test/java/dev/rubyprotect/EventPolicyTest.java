@@ -57,7 +57,7 @@ public class EventPolicyTest {
                 "Command executed", "{\"command\":\"/say hello\",\"count\":2}");
         String payload = AsyncAuditQueue.payload("Test server", Collections.singletonList(event));
         assertTrue(payload.contains("\"name\":\"Evidence\",\"value\":\"```json\\n{\\n  \\\"command\\\": \\\"/say hello\\\",\\n  \\\"count\\\": 2\\n}\\n```\""));
-        assertEquals(1, count(payload, "```"));
+        assertEquals(2, count(payload, "```"));
         assertEquals("{\n  \"text\": \"a, b\",\n  \"list\": [\n    1,\n    2\n  ]\n}",
                 AsyncAuditQueue.prettyJson("{\"text\":\"a, b\",\"list\":[1,2]}"));
     }
